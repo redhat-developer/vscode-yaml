@@ -8,6 +8,7 @@ import sinonChai from 'sinon-chai';
 import * as chai from 'chai';
 import type * as vscode from 'vscode';
 import fs from 'fs-extra';
+import * as path from 'path';
 import { JSONSchemaCache } from '../src/json-schema-cache';
 import { TestMemento } from './helper';
 
@@ -31,6 +32,35 @@ describe('JSON Schema Cache Tests', () => {
     readdirStub = sandbox.stub(fs, 'readdir');
     pathExistsStub = sandbox.stub(fs, 'pathExists');
     readFileStub = sandbox.stub(fs, 'readFile');
+  });
+
+  it('should share initialization when reading persisted ETags concurrently', async () => {
+    const schemaUri = 'https://example.com/schema.json';
+    const schemaPath = path.join('/some/path/', 'schemas_cache', 'schema.json');
+    memento.get.returns({ [schemaUri]: { eTag: 'persisted-etag', schemaPath } });
+    memento.update.resolves();
+    ensureDirStub.resolves();
+    readdirStub.resolves(['schema.json']);
+
+    const cache = new JSONSchemaCache('/some/path/', memento);
+    const results = await Promise.all([cache.getETag(schemaUri), cache.getETag(schemaUri)]);
+    expect(results).to.deep.equal(['persisted-etag', 'persisted-etag']);
+    expect(ensureDirStub).calledOnce;
+    expect(readdirStub).calledOnce;
+    expect(memento.update).calledOnce;
+  });
+
+  it('should remove a persisted ETag when its file is missing', async () => {
+    const schemaUri = 'https://example.com/schema.json';
+    memento.get.returns({ [schemaUri]: { eTag: 'persisted-etag', schemaPath: '/missing/schema.json' } });
+    memento.update.resolves();
+    ensureDirStub.resolves();
+    readdirStub.resolves([]);
+
+    const cache = new JSONSchemaCache('/some/path/', memento);
+    expect(await cache.getETag(schemaUri)).is.undefined;
+    expect(await cache.getSchema(schemaUri)).is.undefined;
+    expect(pathExistsStub).not.called;
   });
 
   it('should clean up cache if there are no schema file', async () => {
