@@ -7,9 +7,10 @@ import type { TextDocumentContentProvider } from 'vscode';
 import { Uri, workspace, window } from 'vscode';
 import { requestWithRetry } from './schema-request-retry';
 import type { XHRResponse } from 'request-light';
-import { xhr, configure as configureHttpRequests, getErrorStatusDescription } from 'request-light';
+import { xhr, getErrorStatusDescription } from 'request-light';
 import type { SchemaExtensionAPI } from './schema-extension-api';
 import { ResponseError } from 'vscode-languageclient';
+import { configureHttpRequestsForUri } from './proxy';
 
 export interface IJSONSchemaCache {
   getETag(schemaUri: string): string | undefined;
@@ -54,7 +55,6 @@ export async function getJsonSchemaContent(uri: string, schemaCache: IJSONSchema
   const cachedETag = schemaCache.getETag(uri);
 
   const httpSettings = workspace.getConfiguration('http');
-  configureHttpRequests(httpSettings.proxy, httpSettings.proxyStrictSSL);
 
   const version = (typeof process !== 'undefined' && process.env.YAML_LANGUAGE_SERVER_VERSION) || 'unknown';
   const nodeVersion = typeof process !== 'undefined' && process.versions?.node ? ` node/${process.versions.node}` : '';
@@ -66,7 +66,15 @@ export async function getJsonSchemaContent(uri: string, schemaCache: IJSONSchema
   if (cachedETag) {
     headers['If-None-Match'] = cachedETag;
   }
-  return requestWithRetry(() => xhr({ url: uri, followRedirects: 5, headers }))
+
+  // request-light stores the proxy configuration in module level state, so it
+  // has to be applied immediately before every attempt (including retries).
+  const requestSchema = (): Promise<XHRResponse> => {
+    configureHttpRequestsForUri(uri, httpSettings);
+    return xhr({ url: uri, followRedirects: 5, headers });
+  };
+
+  return requestWithRetry(requestSchema)
     .then(async (response) => {
       // cache only if server supports 'etag' header
       const etag = response.headers['etag'];
@@ -86,7 +94,7 @@ export async function getJsonSchemaContent(uri: string, schemaCache: IJSONSchema
         if (content === undefined) {
           console.error(`Cannot read cached content for: ${uri}, trying to load again`);
           delete headers['If-None-Match'];
-          return requestWithRetry(() => xhr({ url: uri, followRedirects: 5, headers }))
+          return requestWithRetry(requestSchema)
             .then((response) => {
               return response.responseText;
             })
