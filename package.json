@@ -180,6 +180,26 @@
           "type": "boolean",
           "default": false,
           "description": "Use single quotes instead of double quotes",
+          "markdownDeprecationMessage": "Use `#yaml.format.quoteStyle#` instead. Only used when `#yaml.format.quoteStyle#` is not set.",
+          "scope": "resource"
+        },
+        "yaml.format.quoteStyle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "double",
+            "single",
+            "preserve"
+          ],
+          "enumDescriptions": [
+            "Use double quotes for quoted strings.",
+            "Use single quotes for quoted strings.",
+            "Keep each string's existing single or double quotes."
+          ],
+          "default": null,
+          "markdownDescription": "Quote style for quoted strings when formatting. When not set (`null`), uses double quotes unless single quotes avoid escaping (or the reverse if the deprecated `#yaml.format.singleQuote#` is enabled).",
           "scope": "resource"
         },
         "yaml.format.bracketSpacing": {
