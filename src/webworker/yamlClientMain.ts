@@ -28,7 +28,7 @@ export async function activate(context: ExtensionContext): Promise<SchemaExtensi
     };
 
     const schemaCache: IJSONSchemaCache = {
-      getETag: () => undefined,
+      getETag: async () => undefined,
       getSchema: async () => undefined,
       putSchema: () => Promise.resolve(),
     };

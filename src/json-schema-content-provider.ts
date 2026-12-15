@@ -12,7 +12,7 @@ import type { SchemaExtensionAPI } from './schema-extension-api';
 import { ResponseError } from 'vscode-languageclient';
 
 export interface IJSONSchemaCache {
-  getETag(schemaUri: string): string | undefined;
+  getETag(schemaUri: string): Promise<string | undefined>;
   putSchema(schemaUri: string, eTag: string, schemaContent: string): Promise<void>;
   getSchema(schemaUri: string): Promise<string | undefined>;
 }
@@ -51,7 +51,7 @@ export class JSONSchemaDocumentContentProvider implements TextDocumentContentPro
 }
 
 export async function getJsonSchemaContent(uri: string, schemaCache: IJSONSchemaCache): Promise<string> {
-  const cachedETag = schemaCache.getETag(uri);
+  const cachedETag = await schemaCache.getETag(uri);
 
   const httpSettings = workspace.getConfiguration('http');
   configureHttpRequests(httpSettings.proxy, httpSettings.proxyStrictSSL);
@@ -97,9 +97,9 @@ export async function getJsonSchemaContent(uri: string, schemaCache: IJSONSchema
         return content;
       }
       // in case of some error, like internet connection issue, check if cached version exist and return it
-      if (schemaCache.getETag(uri)) {
-        const content = schemaCache.getSchema(uri);
-        if (content) {
+      if (await schemaCache.getETag(uri)) {
+        const content = await schemaCache.getSchema(uri);
+        if (content !== undefined) {
           return content;
         }
       }

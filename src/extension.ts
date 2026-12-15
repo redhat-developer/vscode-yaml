@@ -134,6 +134,7 @@ export async function startClient(
     outputChannel: new TelemetryOutputChannel(outputChannel, runtime.telemetry),
     initializationOptions: {
       l10nPath,
+      schemaContentRequest: true,
     },
     middleware: {
       workspace: {

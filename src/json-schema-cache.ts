@@ -26,7 +26,7 @@ export class JSONSchemaCache implements IJSONSchemaCache {
   private readonly cachePath: string;
   private readonly cache: SchemaCache;
 
-  private isInitialized = false;
+  private initialization: Promise<void> | undefined;
 
   constructor(
     globalStoragePath: string,
@@ -36,7 +36,11 @@ export class JSONSchemaCache implements IJSONSchemaCache {
     this.cache = memento.get(CACHE_KEY, {});
   }
 
-  private async init(): Promise<void> {
+  private init(): Promise<void> {
+    return (this.initialization ??= this.initialize());
+  }
+
+  private async initialize(): Promise<void> {
     await fs.ensureDir(this.cachePath);
     const cachedFiles = await fs.readdir(this.cachePath);
     // clean up memento if cached files was deleted from fs
@@ -50,7 +54,6 @@ export class JSONSchemaCache implements IJSONSchemaCache {
       }
     }
     await this.memento.update(CACHE_KEY, this.cache);
-    this.isInitialized = true;
   }
 
   private getCacheFilePath(uri: string): string {
@@ -60,17 +63,13 @@ export class JSONSchemaCache implements IJSONSchemaCache {
     return path.join(this.cachePath, hashedURI);
   }
 
-  getETag(schemaUri: string): string | undefined {
-    if (!this.isInitialized) {
-      return undefined;
-    }
+  async getETag(schemaUri: string): Promise<string | undefined> {
+    await this.init();
     return this.cache[schemaUri]?.eTag;
   }
 
   async putSchema(schemaUri: string, eTag: string, schemaContent: string): Promise<void> {
-    if (!this.isInitialized) {
-      await this.init();
-    }
+    await this.init();
     if (!this.cache[schemaUri]) {
       this.cache[schemaUri] = { eTag, schemaPath: this.getCacheFilePath(schemaUri) };
     } else {
@@ -88,11 +87,9 @@ export class JSONSchemaCache implements IJSONSchemaCache {
   }
 
   async getSchema(schemaUri: string): Promise<string | undefined> {
-    if (!this.isInitialized) {
-      await this.init();
-    }
+    await this.init();
     const cacheFile = this.cache[schemaUri]?.schemaPath;
-    if (await fs.pathExists(cacheFile)) {
+    if (cacheFile && (await fs.pathExists(cacheFile))) {
       return await fs.readFile(cacheFile, { encoding: 'UTF8' });
     }
 
