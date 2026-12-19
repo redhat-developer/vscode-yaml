@@ -37,6 +37,10 @@ Schema validation supports JSON Schema `draft-04`, `draft-07`, `2019-09`, and `2
 
 *Auto completion and hover content are schema-driven. See [Associating schemas](#associating-schemas) for configuration details.*
 
+### Go to Changed Key
+
+In desktop VS Code, save a tracked YAML file and run **YAML: Go to Changed Key**. The picker shows outline entries whose key line was added or modified since HEAD, including staged changes. Parent names help distinguish repeated keys. Changes confined to a multiline value, comments and removed keys do not introduce a key in this list.
+
 ## Extension settings
 
 The following settings are supported:

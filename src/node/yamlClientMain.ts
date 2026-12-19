@@ -3,7 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { ExtensionContext } from 'vscode';
+import { commands, extensions, window, Selection } from 'vscode';
+import { changedKeys } from './changedKeys';
+import type { ExtensionContext, DocumentSymbol, Uri } from 'vscode';
 import type { LanguageClientConstructor, RuntimeEnvironment } from '../extension';
 import { startClient } from '../extension';
 import type { ServerOptions, LanguageClientOptions } from 'vscode-languageclient/node';
@@ -18,6 +20,7 @@ export { deactivate } from '../extension';
 
 // this method is called when vs code is activated
 export async function activate(context: ExtensionContext): Promise<SchemaExtensionAPI> {
+  context.subscriptions.push(commands.registerCommand('yaml.showChangedKeys', showChangedKeys));
   // Create Telemetry Service
   const telemetry = await (await getRedHatService(context)).getTelemetryService();
 
@@ -53,4 +56,43 @@ export async function activate(context: ExtensionContext): Promise<SchemaExtensi
 
 function startedFromSources(): boolean {
   return process.env['DEBUG_VSCODE_YAML'] === 'true';
+}
+
+interface GitExtension {
+  getAPI(version: 1): { getRepository(uri: Uri): { diffWithHEAD(path: string): Promise<string> } | null };
+}
+
+async function showChangedKeys(): Promise<void> {
+  const editor = window.activeTextEditor;
+  if (!editor) return;
+  const { document } = editor;
+  const { version, uri } = document;
+  if (document.isDirty || uri.scheme !== 'file') {
+    void window.showInformationMessage('Save a YAML file to browse changed keys.');
+    return;
+  }
+  try {
+    const git = await extensions.getExtension<GitExtension>('vscode.git')?.activate();
+    const repo = git?.getAPI(1).getRepository(uri);
+    if (!repo) {
+      void window.showInformationMessage('Open a YAML file in a Git repository.');
+      return;
+    }
+    const [patch, symbols] = await Promise.all([
+      repo.diffWithHEAD(uri.fsPath),
+      commands.executeCommand<DocumentSymbol[]>('vscode.executeDocumentSymbolProvider', uri),
+    ]);
+    const items = await changedKeys(patch, symbols ?? []);
+    if (document.version !== version || editor !== window.activeTextEditor) return;
+    if (!items.length) {
+      void window.showInformationMessage('No YAML key lines changed since HEAD.');
+      return;
+    }
+    const item = await window.showQuickPick(items, { placeHolder: 'Go to a changed YAML key' });
+    if (!item || document.version !== version || editor !== window.activeTextEditor) return;
+    editor.selection = new Selection(item.range.start, item.range.end);
+    editor.revealRange(item.range);
+  } catch {
+    void window.showWarningMessage('Could not load the YAML outline or compare the file with HEAD.');
+  }
 }
