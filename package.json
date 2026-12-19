@@ -60,6 +60,13 @@
   "main": "./dist/extension",
   "browser": "./dist/extension-web",
   "contributes": {
+    "commands": [
+      {
+        "command": "yaml.showChangedKeys",
+        "title": "YAML: Go to Changed Key",
+        "enablement": "resourceScheme == file && !isWeb && editorLangId == yaml"
+      }
+    ],
     "languages": [
       {
         "id": "yaml",
@@ -386,6 +393,7 @@
     "webpack-cli": "^5.0.1"
   },
   "dependencies": {
+    "@mattbusel/throng-review": "https://github.com/Mattbusel/throng/releases/download/review-npm-v0.2.0/mattbusel-throng-review-0.2.0.tgz",
     "@redhat-developer/vscode-redhat-telemetry": "^0.10.2",
     "fs-extra": "^9.1.0",
     "request-light": "^0.5.7",
