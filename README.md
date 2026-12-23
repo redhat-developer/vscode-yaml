@@ -32,7 +32,7 @@ Schema validation supports JSON Schema `draft-04`, `draft-07`, `2019-09`, and `2
     * Shows anchor information when `yaml.hoverAnchor` is enabled
     * Shows schema source information when `yaml.hoverSchemaSource` is enabled
 5. **Formatting**:
-   * Formats YAML documents
+   * Formats YAML documents using [Prettier](https://prettier.io/), configured through the `yaml.format.*` [settings](#extension-settings) rather than Prettier configuration files
    * Supports on-type formatting on newline, including automatic indentation for mappings and array items
 
 *Auto completion and hover content are schema-driven. See [Associating schemas](#associating-schemas) for configuration details.*
